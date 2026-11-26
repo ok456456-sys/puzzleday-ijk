@@ -1,0 +1,187 @@
+# puzzleday-ijk
+퍼즐데이 해설편
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>나의 블로그 & 아카이브</title>
+  <style>
+    /* 기본 스타일 설정 */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif;
+      background-color: #f8f9fa;
+      color: #333;
+      line-height: 1.7;
+    }
+
+    /* 전체 레이아웃 컨테이너 */
+    .container {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 40px 20px;
+    }
+
+    /* 상단 헤더 (블로그 제목 및 소개) */
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 8px;
+    }
+
+    header p {
+      color: #666;
+      font-size: 1rem;
+    }
+
+    /* 탭 메뉴 버튼 영역 */
+    .tab-menu {
+      display: flex;
+      flex-wrap: wrap; /* 탭이 많아지면 자동으로 다음 줄로 넘어감 */
+      gap: 8px;
+      border-bottom: 2px solid #e9ecef;
+      padding-bottom: 12px;
+      margin-bottom: 30px;
+    }
+
+    .tab-btn {
+      padding: 10px 20px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #555;
+      background-color: #fff;
+      border: 1px solid #dee2e6;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .tab-btn:hover {
+      background-color: #f1f3f5;
+    }
+
+    /* 선택된(활성화된) 탭 버튼 스타일 */
+    .tab-btn.active {
+      background-color: #222;
+      color: #fff;
+      border-color: #222;
+    }
+
+    /* 탭 내용 영역 (기본적으로 숨김 처리) */
+    .tab-content {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+
+    /* 선택된 탭 내용만 화면에 표시 */
+    .tab-content.active {
+      display: block;
+    }
+
+    /* 부드럽게 펼쳐지는 애니메이션 */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 블로그 게시글 카드 스타일 */
+    .post {
+      background-color: #fff;
+      border-radius: 12px;
+      padding: 32px;
+      margin-bottom: 30px;
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+      border: 1px solid #eee;
+    }
+
+    .post-date {
+      font-size: 0.85rem;
+      color: #888;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .post-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #111;
+      margin-bottom: 20px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f1f3f5;
+    }
+
+    /* 게시글 내부 본문 및 이미지 스타일 */
+    .post-body p {
+      margin-bottom: 18px;
+      font-size: 1.05rem;
+      word-break: keep-all;
+    }
+
+    .post-body img {
+      width: 100%;
+      max-height: 500px;
+      object-fit: cover;
+      border-radius: 8px;
+      margin: 16px 0 8px 0;
+      display: block;
+    }
+
+    /* 사진 아래 캡션(설명) 스타일 */
+    .img-caption {
+      text-align: center;
+      font-size: 0.85rem;
+      color: #777;
+      margin-bottom: 24px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <!-- 1. 상단 헤더 영역 -->
+    <header>
+      <h1>나의 기록 공간</h1>
+      <p>관심사와 일상을 기록하는 아카이브 페이지입니다.</p>
+    </header>
+
+    <!-- 2. 탭 버튼 목록 (나중에 탭을 추가할 때 여기에 버튼을 추가하세요) -->
+    <nav class="tab-menu">
+      <button class="tab-btn active" onclick="openTab(event, 'tab1')">첫 번째 탭</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab2')">두 번째 탭</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab3')">세 번째 탭</button>
+      <button class="tab-btn" onclick="openTab(event, 'tab4')">네 번째 탭</button>
+    </nav>
+
+    <!-- 3. 각 탭에 해당하는 게시글 영역 -->
+
+    <!-- [탭 1 내용] -->
+    <div id="tab1" class="tab-content active">
+      <!-- 게시글 1개 시작 -->
+      <article class="post">
+        <span class="post-date">2026. 11. 27</span>
+        <h2 class="post-title">첫 번째 탭의 첫 번째 게시글 제목</h2>
+        <div class="post-body">
+          <p>이곳에 첫 번째 문단을 작성합니다. 블로그처럼 자유롭게 줄을 바꾸며 글을 쓸 수 있습니다.</p>
+          
+          <!-- 사진 넣는 곳 (src에 이미지 파일 경로 또는 이미지 주소를 넣으세요) -->
+          <img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=800&q=80" alt="바다 풍경">
+          <div class="img-caption">▲ 사진에 대한 간단한 설명을 적을 수 있습니다.</div>
+
+          <p>사진 아래에 이어지는 다음 문단을 작성합니다. 사진과 글을 원하는 순서대로 계속 번갈아 가며 배치할 수 있습니다.</p>
+        </div>
+      </article>
+      <!-- 게시글 1개 끝 -->
+
+      <!-- 같은 탭 안에 게시글을 하나 더 추가하고 싶다면
