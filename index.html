@@ -659,7 +659,6 @@
         margin-top: 12px;
       }
 
-      /* 모바일 한 줄 어휘 선택 바 최적화 */
       .selector-bar {
         padding: 8px 10px;
         gap: 6px;
@@ -780,21 +779,22 @@
   </footer>
 
   <script>
-    const CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRcbQH2odf7Zdldp-EBe3dmtFme1q0rxYRDFCWQYGpIPc6CA7G0oCJVQvAww0itl2lM6TUu38qlmLiF/pub?gid=0&single=true&output=csv";
+    // 시트1: 표제어 상세 해설 (7열)
+    const SHEET1_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRcbQH2odf7Zdldp-EBe3dmtFme1q0rxYRDFCWQYGpIPc6CA7G0oCJVQvAww0itl2lM6TUu38qlmLiF/pub?gid=0&single=true&output=csv";
+    // 시트2: 추가 예문 (A열: 문장, B열: 태깅된 역량명칭 쉼표 구분)
+    const SHEET2_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRcbQH2odf7Zdldp-EBe3dmtFme1q0rxYRDFCWQYGpIPc6CA7G0oCJVQvAww0itl2lM6TUu38qlmLiF/pub?gid=1540102804&single=true&output=csv";
 
     let allItems = [];
-    let selectedNum = null; // null이면 전체 보기, 숫자면 해당 연번만 메인에 표시
-    let sortMode = "num";   // 'num' | 'alpha'
+    let selectedNum = null;
+    let sortMode = "num";
     let searchQuery = "";
 
-    // 오늘 날짜 문자열 (한국 표준시 기준 YYYY-MM-DD)
     function getKSTDateKey() {
       const now = new Date();
       const kstTime = new Date(now.getTime() + (9 * 60 * 60 * 1000));
       return kstTime.toISOString().slice(0, 10);
     }
 
-    // 실제 동작하는 오늘 접속자 & 누적 접속자 카운터
     async function updateVisitorCounters() {
       const todayEl = document.getElementById("today-count");
       const totalEl = document.getElementById("total-count");
@@ -803,14 +803,12 @@
       const visitedFlagKey = `visited_${siteKey}_${dateKey}`;
       const alreadyCountedToday = localStorage.getItem(visitedFlagKey) === "true";
 
-      // 로컬 캐시값 먼저 즉시 반영 (체감 대기 시간 0초)
       const cachedTotal = Number(localStorage.getItem(`${siteKey}_total`) || 0);
       const cachedToday = Number(localStorage.getItem(`${siteKey}_today_${dateKey}`) || 0);
       if (cachedTotal > 0) totalEl.textContent = cachedTotal.toLocaleString("ko-KR");
       if (cachedToday > 0) todayEl.textContent = cachedToday.toLocaleString("ko-KR");
 
       try {
-        // countapi.xyz 엔드포인트: 첫 방문 시 /hit 으로 1 증가, 당일 재방문 시 /get 으로 현재 값만 조회
         const action = alreadyCountedToday ? "get" : "hit";
         const [totalRes, todayRes] = await Promise.all([
           fetch(`https://api.countapi.xyz/${action}/${siteKey}/total`),
@@ -832,7 +830,6 @@
         }
         throw new Error("countapi.xyz unavailable");
       } catch (e1) {
-        // 백업 카운터 API (counterapi.dev) 시도
         try {
           const suffix = alreadyCountedToday ? "" : "/up";
           const [totalRes2, todayRes2] = await Promise.all([
@@ -853,7 +850,6 @@
             return;
           }
         } catch (e2) {
-          // 두 외부 API가 모두 네트워크 정책상 차단된 경우 로컬 카운터 유지
           const nextTotal = cachedTotal + (alreadyCountedToday ? 0 : 1) || 1;
           const nextToday = cachedToday + (alreadyCountedToday ? 0 : 1) || 1;
           totalEl.textContent = nextTotal.toLocaleString("ko-KR");
@@ -865,7 +861,6 @@
       }
     }
 
-    // RFC 4180 호환 CSV 파서 (셀 내 줄바꿈 및 큰따옴표 처리)
     function parseCSV(text) {
       const rows = [];
       let row = [];
@@ -941,38 +936,88 @@
       return escapeHTML(line);
     }
 
-    function parseExampleLine(line) {
+    // 시트1 기본 예문 파싱 ("[맥락] \"문장\"" 형태 분리)
+    function parseSheet1ExampleLine(line) {
       const match = line.match(/^\[([^\]]+)\]\s*(.+)$/);
       if (match) {
         const context = match[1].trim();
         const sentence = match[2].trim().replace(/^"(.*)"$/, "$1");
         return { context, sentence };
       }
-      return { context: "활용 예시", sentence: line.replace(/^"(.*)"$/, "$1") };
+      return { context: null, sentence: line.replace(/^"(.*)"$/, "$1") };
+    }
+
+    // 공백 제거 정규화 (시트2 태깅 역량명칭과 표제어 비교용)
+    function normalizeTag(name) {
+      return (name || "").replace(/\s+/g, "").trim();
     }
 
     async function loadSheetData() {
       const statusEl = document.getElementById("data-status");
       try {
-        const res = await fetch(CSV_URL);
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        const csvText = await res.text();
-        const parsed = parseCSV(csvText);
+        // 시트1과 시트2를 동시에 비동기로 가져오기
+        const [res1, res2] = await Promise.all([
+          fetch(SHEET1_CSV_URL),
+          fetch(SHEET2_CSV_URL).catch(() => null)
+        ]);
 
-        allItems = parsed
+        if (!res1.ok) throw new Error("HTTP " + res1.status);
+        const csvText1 = await res1.text();
+        const parsed1 = parseCSV(csvText1);
+
+        // 시트2 파싱: 역량명칭(정규화 키) -> 추가 예문 배열 맵핑
+        const extraExamplesMap = new Map();
+        let extraRowCount = 0;
+
+        if (res2 && res2.ok) {
+          const csvText2 = await res2.text();
+          const parsed2 = parseCSV(csvText2);
+
+          parsed2.slice(1).forEach(r => {
+            const sentence = (r[0] || "").trim().replace(/^"(.*)"$/, "$1");
+            const tagsRaw = (r[1] || "").trim();
+            if (!sentence || !tagsRaw) return;
+
+            extraRowCount++;
+            const tags = tagsRaw
+              .split(",")
+              .map(t => normalizeTag(t))
+              .filter(Boolean);
+
+            tags.forEach(normKey => {
+              if (!extraExamplesMap.has(normKey)) {
+                extraExamplesMap.set(normKey, []);
+              }
+              extraExamplesMap.get(normKey).push({
+                context: null, // 시트2 예문은 별도 맥락/교과목명 라벨 없이 문장만 출력
+                sentence
+              });
+            });
+          });
+        }
+
+        allItems = parsed1
           .slice(1)
           .filter(r => r.length >= 2 && r[1] && r[1].trim() !== "")
-          .map((r, idx) => ({
-            num: parseInt(r[0], 10) || (idx + 1),
-            title: (r[1] || "").trim(),
-            definition: (r[2] || "").trim(),
-            polysemy: splitLines(r[3]),
-            cautions: splitLines(r[4]),
-            extras: splitLines(r[5]),
-            examples: splitLines(r[6]).map(parseExampleLine)
-          }));
+          .map((r, idx) => {
+            const title = (r[1] || "").trim();
+            const baseExamples = splitLines(r[6]).map(parseSheet1ExampleLine);
+            const addedExamples = extraExamplesMap.get(normalizeTag(title)) || [];
 
-        statusEl.textContent = `시트 연동 완료 · 총 ${allItems.length}개 역량`;
+            return {
+              num: parseInt(r[0], 10) || (idx + 1),
+              title,
+              definition: (r[2] || "").trim(),
+              polysemy: splitLines(r[3]),
+              cautions: splitLines(r[4]),
+              extras: splitLines(r[5]),
+              examples: [...baseExamples, ...addedExamples]
+            };
+          });
+
+        statusEl.textContent = extraRowCount > 0
+          ? `시트 연동 완료 · ${allItems.length}개 역량 (추가 예문 ${extraRowCount}건)`
+          : `시트 연동 완료 · 총 ${allItems.length}개 역량`;
         renderAll();
       } catch (err) {
         console.error(err);
@@ -1003,7 +1048,6 @@
       renderAll();
     }
 
-    // 드롭다운 선택 변경
     function onSelectVocab(val) {
       if (val === "all") {
         selectedNum = null;
@@ -1013,7 +1057,6 @@
       renderAll();
     }
 
-    // 전체 보기 / 1번 선택 토글 버튼
     function toggleViewAll() {
       const sorted = getSortedItems();
       if (selectedNum === null && sorted.length > 0) {
@@ -1024,7 +1067,6 @@
       renderAll();
     }
 
-    // 이전/다음 어휘 한 칸씩 이동 (◀ / ▶)
     function stepVocab(delta) {
       const sorted = getSortedItems();
       if (sorted.length === 0) return;
@@ -1039,7 +1081,6 @@
       renderAll();
     }
 
-    // 개별 카드 내 3개 아코디언 일괄 펼치기/접기
     function toggleCardDetails(btn, cardId) {
       const card = document.getElementById(cardId);
       if (!card) return;
@@ -1067,7 +1108,6 @@
       const sorted = getSortedItems();
       const q = searchQuery.toLowerCase();
 
-      // 1. 한 줄 드롭다운 셀렉트 박스 동기화
       const selectEl = document.getElementById("vocab-select");
       const viewAllBtn = document.getElementById("view-all-btn");
 
@@ -1089,7 +1129,6 @@
         viewAllBtn.textContent = "전체 보기";
       }
 
-      // 2. 필터링
       const filtered = sorted.filter(item => {
         if (selectedNum !== null && item.num !== selectedNum) return false;
         if (!q) return true;
@@ -1100,12 +1139,11 @@
           ...item.polysemy,
           ...item.cautions,
           ...item.extras,
-          ...item.examples.map(e => `${e.context} ${e.sentence}`)
+          ...item.examples.map(e => `${e.context || ""} ${e.sentence}`)
         ].join(" ").toLowerCase();
         return blob.includes(q);
       });
 
-      // 3. 카드 렌더링
       const container = document.getElementById("cards-container");
       if (filtered.length === 0) {
         container.innerHTML = `
@@ -1142,11 +1180,13 @@
         const examplesHTML = item.examples
           .map(ex => {
             const safeAttr = ex.sentence.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+            const badgeHTML = ex.context
+              ? `<span class="ctx-badge">${escapeHTML(ex.context)}</span>`
+              : "";
             return `
               <div class="example-item">
                 <div class="example-text">
-                  <span class="ctx-badge">${escapeHTML(ex.context)}</span>
-                  <span>${escapeHTML(ex.sentence)}</span>
+                  ${badgeHTML}<span>${escapeHTML(ex.sentence)}</span>
                 </div>
                 <button type="button" class="copy-btn" onclick="copySentence(this, '${safeAttr}')">문장 복사</button>
               </div>
@@ -1223,7 +1263,6 @@
       }).join("");
     }
 
-    // 검색 입력 이벤트
     const searchInput = document.getElementById("search-input");
     const clearBtn = document.getElementById("clear-search");
 
@@ -1231,7 +1270,7 @@
       searchQuery = e.target.value.trim();
       clearBtn.style.display = searchQuery ? "block" : "none";
       if (searchQuery && selectedNum !== null) {
-        selectedNum = null; // 키워드 검색 시 전체 범위에서 찾도록 자동 해제
+        selectedNum = null;
       }
       renderAll();
     });
