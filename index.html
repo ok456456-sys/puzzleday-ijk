@@ -439,6 +439,11 @@
       border-color: #B4CDC2;
     }
 
+    details.acc-item.synonyms {
+      background: #F4FAF7;
+      border-color: #CBE0D6;
+    }
+
     details.acc-item.warn {
       background: var(--warn-bg);
       border-color: var(--warn-border);
@@ -520,6 +525,42 @@
 
     details.acc-item.warn .acc-body {
       border-top-color: rgba(196, 130, 14, 0.24);
+    }
+
+    /* 유사어휘 칩 리스트 */
+    .synonym-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .synonym-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #FFFFFF;
+      border: 1px solid #B7D3C6;
+      color: var(--primary);
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      box-shadow: 0 1px 3px rgba(0, 70, 42, 0.05);
+    }
+
+    .synonym-tag:hover {
+      background: var(--primary);
+      color: #FFFFFF;
+      border-color: var(--primary);
+    }
+
+    .synonym-empty {
+      margin-top: 10px;
+      font-size: 13.5px;
+      color: var(--text-muted);
     }
 
     .line-list {
@@ -745,7 +786,7 @@
 
       <div class="controls-bar">
         <div class="search-box">
-          <input type="text" id="search-input" placeholder="표제어, 정의, 다의어, 관찰 단서, 예문 키워드 검색..." />
+          <input type="text" id="search-input" placeholder="표제어, 정의, 다의어, 유사어휘, 관찰 단서, 예문 검색..." />
           <button type="button" class="clear-btn" id="clear-search" title="검색어 지우기">✕</button>
         </div>
         <div class="sort-toggle">
@@ -779,7 +820,7 @@
   </footer>
 
   <script>
-    // 시트1: 표제어 상세 해설 (7열)
+    // 시트1: 표제어 상세 해설 (8열: A연번, B표제어, C정의, D다의어, E유사어휘, F주의사항, G추가사항, H예문)
     const SHEET1_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRcbQH2odf7Zdldp-EBe3dmtFme1q0rxYRDFCWQYGpIPc6CA7G0oCJVQvAww0itl2lM6TUu38qlmLiF/pub?gid=0&single=true&output=csv";
     // 시트2: 추가 예문 (A열: 문장, B열: 태깅된 역량명칭 쉼표 구분)
     const SHEET2_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vRcbQH2odf7Zdldp-EBe3dmtFme1q0rxYRDFCWQYGpIPc6CA7G0oCJVQvAww0itl2lM6TUu38qlmLiF/pub?gid=1540102804&single=true&output=csv";
@@ -918,6 +959,15 @@
         .map(line => line.replace(/^[•·\-]\s*/, ""));
     }
 
+    // 유사어휘 파싱 (쉼표, 줄바꿈, 슬래시, 중점 등 어떤 구분자로 넣어도 깔끔히 분리)
+    function splitSynonyms(raw) {
+      if (!raw) return [];
+      return raw
+        .split(/[\r\n,，/·•]+/)
+        .map(word => word.trim())
+        .filter(word => word.length > 0);
+    }
+
     function escapeHTML(str) {
       return str
         .replace(/&/g, "&amp;")
@@ -936,7 +986,6 @@
       return escapeHTML(line);
     }
 
-    // 시트1 기본 예문 파싱 ("[맥락] \"문장\"" 형태 분리)
     function parseSheet1ExampleLine(line) {
       const match = line.match(/^\[([^\]]+)\]\s*(.+)$/);
       if (match) {
@@ -947,7 +996,6 @@
       return { context: null, sentence: line.replace(/^"(.*)"$/, "$1") };
     }
 
-    // 공백 제거 정규화 (시트2 태깅 역량명칭과 표제어 비교용)
     function normalizeTag(name) {
       return (name || "").replace(/\s+/g, "").trim();
     }
@@ -955,7 +1003,6 @@
     async function loadSheetData() {
       const statusEl = document.getElementById("data-status");
       try {
-        // 시트1과 시트2를 동시에 비동기로 가져오기
         const [res1, res2] = await Promise.all([
           fetch(SHEET1_CSV_URL),
           fetch(SHEET2_CSV_URL).catch(() => null)
@@ -965,7 +1012,6 @@
         const csvText1 = await res1.text();
         const parsed1 = parseCSV(csvText1);
 
-        // 시트2 파싱: 역량명칭(정규화 키) -> 추가 예문 배열 맵핑
         const extraExamplesMap = new Map();
         let extraRowCount = 0;
 
@@ -989,19 +1035,20 @@
                 extraExamplesMap.set(normKey, []);
               }
               extraExamplesMap.get(normKey).push({
-                context: null, // 시트2 예문은 별도 맥락/교과목명 라벨 없이 문장만 출력
+                context: null,
                 sentence
               });
             });
           });
         }
 
+        // A(0)연번, B(1)표제어, C(2)정의, D(3)다의어, E(4)유사어휘, F(5)주의사항, G(6)추가사항, H(7)예문
         allItems = parsed1
           .slice(1)
           .filter(r => r.length >= 2 && r[1] && r[1].trim() !== "")
           .map((r, idx) => {
             const title = (r[1] || "").trim();
-            const baseExamples = splitLines(r[6]).map(parseSheet1ExampleLine);
+            const baseExamples = splitLines(r[7]).map(parseSheet1ExampleLine);
             const addedExamples = extraExamplesMap.get(normalizeTag(title)) || [];
 
             return {
@@ -1009,8 +1056,9 @@
               title,
               definition: (r[2] || "").trim(),
               polysemy: splitLines(r[3]),
-              cautions: splitLines(r[4]),
-              extras: splitLines(r[5]),
+              synonyms: splitSynonyms(r[4]),
+              cautions: splitLines(r[5]),
+              extras: splitLines(r[6]),
               examples: [...baseExamples, ...addedExamples]
             };
           });
@@ -1104,6 +1152,20 @@
       });
     }
 
+    function copyWordChip(btn, word) {
+      navigator.clipboard.writeText(word).then(() => {
+        const prev = btn.textContent;
+        btn.textContent = `${word} ✓`;
+        btn.style.background = "var(--primary)";
+        btn.style.color = "#FFFFFF";
+        setTimeout(() => {
+          btn.textContent = prev;
+          btn.style.background = "";
+          btn.style.color = "";
+        }, 1000);
+      });
+    }
+
     function renderAll() {
       const sorted = getSortedItems();
       const q = searchQuery.toLowerCase();
@@ -1137,6 +1199,7 @@
           item.title,
           item.definition,
           ...item.polysemy,
+          ...item.synonyms,
           ...item.cautions,
           ...item.extras,
           ...item.examples.map(e => `${e.context || ""} ${e.sentence}`)
@@ -1165,6 +1228,13 @@
         const polyHTML = item.polysemy
           .map(line => `<li>${formatLabeledLine(line)}</li>`)
           .join("");
+
+        const synonymsHTML = item.synonyms.length > 0
+          ? `<div class="synonym-chips">${item.synonyms.map(word => {
+              const safeAttr = word.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+              return `<button type="button" class="synonym-tag" onclick="copyWordChip(this, '${safeAttr}')" title="클릭하여 어휘 복사">${escapeHTML(word)}</button>`;
+            }).join("")}</div>`
+          : `<p class="synonym-empty">등록된 유사어휘가 없습니다. 시트 E열에 단어를 입력하면 자동 반영됩니다.</p>`;
 
         const cautionHTML = item.cautions
           .map(line => {
@@ -1217,12 +1287,25 @@
               </div>
             </div>
 
-            <!-- 하단: 펼치기/접기 정돈 영역 -->
+            <!-- 하단: 펼치기/접기 정돈 영역 (③~⑥번) -->
             <div class="accordion-stack">
+              <details class="acc-item synonyms" ${autoOpenAttr}>
+                <summary>
+                  <span class="summary-left">
+                    <span>③ 유사어휘 목록 (${item.synonyms.length}개)</span>
+                    <span class="summary-hint">(연관 표현 · 클릭 시 단어 복사)</span>
+                  </span>
+                  <span class="chevron">▼</span>
+                </summary>
+                <div class="acc-body">
+                  ${synonymsHTML}
+                </div>
+              </details>
+
               <details class="acc-item warn" ${autoOpenAttr}>
                 <summary>
                   <span class="summary-left">
-                    <span>③ 주의사항 및 핵심 강조 포인트</span>
+                    <span>④ 주의사항 및 핵심 강조 포인트</span>
                     <span class="summary-hint">(오해하기 쉬운 지점 · 핵심 포인트)</span>
                   </span>
                   <span class="chevron">▼</span>
@@ -1235,7 +1318,7 @@
               <details class="acc-item extra" ${autoOpenAttr}>
                 <summary>
                   <span class="summary-left">
-                    <span>④ 현장 적용 추가사항</span>
+                    <span>⑤ 현장 적용 추가사항</span>
                     <span class="summary-hint">(대표 질문 · 연결 역량 · 관찰 단서)</span>
                   </span>
                   <span class="chevron">▼</span>
@@ -1248,8 +1331,8 @@
               <details class="acc-item examples" ${autoOpenAttr}>
                 <summary>
                   <span class="summary-left">
-                    <span>⑤ 문장 구사 예시 (${item.examples.length}개)</span>
-                    <span class="summary-hint">(생기부 · 관찰 기록 예문 및 복사)</span>
+                    <span>⑥ 문장 구사 예시 (${item.examples.length}개)</span>
+                    <span class="summary-hint">(기재 및 관찰 기록 예문 · 문장 복사)</span>
                   </span>
                   <span class="chevron">▼</span>
                 </summary>
