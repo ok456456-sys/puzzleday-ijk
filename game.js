@@ -30,7 +30,9 @@ const blueButton = document.getElementById("blue-button");
 // =========================
 
 const GAME_PATH = "games/current";
+
 const cellsRef = ref(db, `${GAME_PATH}/cells`);
+const winnerRef = ref(db, `${GAME_PATH}/winner`);
 
 const LOCK_DURATION = 20000;
 
@@ -48,7 +50,7 @@ let connected = false;
 let currentWinner = null;
 let isChangingCell = false;
 
-// 승리 조건: 가로 4줄, 세로 4줄, 대각선 2줄
+// 승리 조건
 const WIN_LINES = [
   [1, 2, 3, 4],
   [5, 6, 7, 8],
@@ -83,7 +85,7 @@ function createBoard() {
 }
 
 // =========================
-// 게임판 초기화
+// 게임판 초기 데이터 확인
 // =========================
 
 async function initializeCells() {
@@ -110,7 +112,7 @@ async function initializeCells() {
 }
 
 // =========================
-// QR 코드 무작위 배정
+// QR 배정표 초기 데이터 확인
 // =========================
 
 async function initializeQrMap() {
@@ -126,7 +128,6 @@ async function initializeQrMap() {
       (_, i) => i + 1
     );
 
-    // 피셔-예이츠 셔플
     for (let i = cells.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
 
@@ -168,6 +169,26 @@ function checkWinner(data) {
 }
 
 // =========================
+// 승리 상태 Firebase 기록
+// =========================
+
+async function publishWinner(team) {
+  if (!team || currentWinner) return;
+
+  try {
+    await runTransaction(winnerRef, (currentData) => {
+      if (currentData !== null) {
+        return;
+      }
+
+      return team;
+    });
+  } catch (error) {
+    console.error("승리 상태 기록 오류:", error);
+  }
+}
+
+// =========================
 // 게임판 및 점령 현황 갱신
 // =========================
 
@@ -199,16 +220,42 @@ function updateBoard(data) {
   redCount.textContent = `RED: ${red}칸`;
   blueCount.textContent = `BLUE: ${blue}칸`;
 
-  currentWinner = checkWinner(latestCellsData);
+  // 아직 Firebase에 승리 기록이 없더라도
+  // 현재 게임판에서 승리 조건이 성립하면 기록 시도
+  const detectedWinner = checkWinner(latestCellsData);
 
-  if (currentWinner) {
-    winnerMessage.textContent = `${currentWinner} 팀 승리!`;
-    gameMessage.textContent = "게임이 종료되었습니다.";
-  } else {
-    winnerMessage.textContent = "";
+  if (detectedWinner && !currentWinner) {
+    publishWinner(detectedWinner);
   }
 
   updateControls();
+}
+
+// =========================
+// 승리 상태 실시간 감시
+// =========================
+
+function watchWinner() {
+  onValue(
+    winnerRef,
+    (snapshot) => {
+      currentWinner = snapshot.val();
+
+      if (currentWinner === "RED" || currentWinner === "BLUE") {
+        winnerMessage.textContent = `${currentWinner} 팀 승리!`;
+        gameMessage.textContent = "게임이 종료되었습니다.";
+        timer.classList.add("hidden");
+      } else {
+        currentWinner = null;
+        winnerMessage.textContent = "";
+      }
+
+      updateControls();
+    },
+    (error) => {
+      console.error("승리 상태 수신 오류:", error);
+    }
+  );
 }
 
 // =========================
@@ -221,17 +268,20 @@ function updateControls() {
   const remaining = Math.max(0, lockedUntil - Date.now());
   const isLocked = remaining > 0;
 
+  const detectedWinner = checkWinner(latestCellsData);
+  const gameEnded = Boolean(currentWinner || detectedWinner);
+
   const disabled =
     !connected ||
     !activeCellNumber ||
     isLocked ||
-    Boolean(currentWinner) ||
+    gameEnded ||
     isChangingCell;
 
   redButton.disabled = disabled;
   blueButton.disabled = disabled;
 
-  if (currentWinner) {
+  if (gameEnded) {
     timer.classList.add("hidden");
     return;
   }
@@ -240,13 +290,13 @@ function updateControls() {
     timer.classList.remove("hidden");
     timer.textContent =
       `변경 가능까지 ${Math.ceil(remaining / 1000)}초`;
+
     gameMessage.textContent = "이 칸은 잠시 잠겨 있습니다.";
   } else {
     timer.classList.add("hidden");
 
     if (connected && activeCellNumber) {
-      gameMessage.textContent =
-        "점령할 팀을 선택하세요.";
+      gameMessage.textContent = "점령할 팀을 선택하세요.";
     }
   }
 }
@@ -257,6 +307,10 @@ function updateControls() {
 
 async function claimCell(team) {
   if (!connected || !activeCellNumber || currentWinner) {
+    return;
+  }
+
+  if (checkWinner(latestCellsData)) {
     return;
   }
 
@@ -291,7 +345,7 @@ async function claimCell(team) {
         }
 
         return {
-          team: team,
+          team,
           lockedUntil: now + LOCK_DURATION
         };
       }
@@ -326,12 +380,11 @@ async function startGame() {
 
     await ensureAnonymousAuth();
 
-    connectionStatus.textContent = "데이터베이스 초기화 중...";
+    connectionStatus.textContent = "게임 데이터 확인 중...";
 
     await initializeCells();
     await initializeQrMap();
 
-    // QR 배정표 읽기
     const qrMapRef = ref(db, `${GAME_PATH}/qrMap`);
     const qrMapSnapshot = await get(qrMapRef);
     const qrMap = qrMapSnapshot.val();
@@ -348,7 +401,7 @@ async function startGame() {
     qrInfo.textContent =
       `QR 코드 ${qrNumber}번으로 접속했습니다.`;
 
-    // 실시간 게임판 감시
+    // 게임판 실시간 감시
     onValue(
       cellsRef,
       (snapshot) => {
@@ -358,7 +411,7 @@ async function startGame() {
         updateBoard(snapshot.val());
       },
       (error) => {
-        console.error("실시간 데이터 수신 오류:", error);
+        console.error("게임판 수신 오류:", error);
 
         connected = false;
         connectionStatus.textContent = "데이터 수신 오류";
@@ -366,6 +419,9 @@ async function startGame() {
         updateControls();
       }
     );
+
+    // 승리 상태 실시간 감시
+    watchWinner();
 
   } catch (error) {
     console.error(error);
@@ -397,7 +453,7 @@ blueButton.addEventListener("click", () => {
   claimCell("BLUE");
 });
 
-// 잠금 시간 실시간 표시
+// 잠금 시간 표시
 setInterval(updateControls, 250);
 
 // =========================
