@@ -1,0 +1,77 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#172033">
+  <title>QR 영토 점령전 - 게임판</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <main class="game-container">
+
+    <header class="game-header">
+      <h1>QR 영토 점령전</h1>
+      <p class="game-subtitle">4 × 4 TERRITORY BATTLE</p>
+    </header>
+
+    <section class="status-card">
+      <div id="connection-status" class="status-message">
+        Firebase 연결 준비 중...
+      </div>
+      <p id="qr-info">QR 코드 확인 중...</p>
+    </section>
+
+    <section class="game-board" id="game-board">
+      <!-- JavaScript에서 16개 칸 생성 -->
+    </section>
+
+    <section class="status-card">
+      <h2>점령할 팀 선택</h2>
+      <p id="active-cell-info">활성 칸 확인 중...</p>
+
+      <div class="team-buttons">
+        <button
+          id="red-button"
+          class="team-button red-button"
+          disabled
+        >
+          RED
+        </button>
+
+        <button
+          id="blue-button"
+          class="team-button blue-button"
+          disabled
+        >
+          BLUE
+        </button>
+      </div>
+
+      <p id="game-message" class="status-message">
+        게임 정보를 불러오는 중입니다.
+      </p>
+
+      <div id="timer" class="timer hidden"></div>
+    </section>
+
+    <section class="status-card">
+      <h2>현재 점령 현황</h2>
+      <p id="red-count">RED: 0칸</p>
+      <p id="blue-count">BLUE: 0칸</p>
+      <p id="winner-message"></p>
+    </section>
+
+    <footer>
+      <p>QR TERRITORY BATTLE</p>
+      <a href="index.html">게임 안내로 돌아가기</a>
+    </footer>
+
+  </main>
+
+  <script type="module" src="game.js"></script>
+
+</body>
+</html>
