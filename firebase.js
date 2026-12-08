@@ -15,6 +15,14 @@ import {
 
 // 기존에 사용하던 Firebase 설정값을 그대로 유지
 const firebaseConfig = {
+  apiKey: "AIzaSyClpW-SCTEhTKvRfcuTUN1UlTmgQbgsGmc",
+  authDomain: "ijkpuzzle.firebaseapp.com",
+  databaseURL: "https://ijkpuzzle-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "ijkpuzzle",
+  storageBucket: "ijkpuzzle.firebasestorage.app",
+  messagingSenderId: "456233418597",
+  appId: "1:456233418597:web:76e46597cc9175e292ab8c",
+  measurementId: "G-X1BKHX2RF7"
   // 현재 firebase.js에 있는 설정값을 이 부분에 그대로 둡니다.
 };
 
