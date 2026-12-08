@@ -14,7 +14,10 @@ const qrInfo = document.getElementById("qr-info");
 const redCount = document.getElementById("red-count");
 const blueCount = document.getElementById("blue-count");
 const gameMessage = document.getElementById("game-message");
+const activeCellInfo = document.getElementById("active-cell-info");
 
+// 현재 QR 코드에 연결된 게임판 칸
+let activeCellNumber = null;
 // 게임 데이터 경로
 const cellsRef = ref(db, "games/current/cells");
 // URL에서 QR 코드 번호 읽기
@@ -34,6 +37,9 @@ function createBoard() {
     const cell = document.createElement("div");
 
     cell.className = "cell";
+    if (i === activeCellNumber) {
+  cell.classList.add("active");
+}
     cell.id = `cell-${i}`;
     cell.textContent = i;
 
