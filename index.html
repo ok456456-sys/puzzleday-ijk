@@ -31,7 +31,6 @@
 
     <section class="guide-card">
       <h2>게임 안내</h2>
-
       <ul>
         <li>공원 곳곳에 설치된 QR 코드 16개를 찾아보세요.</li>
         <li>QR 코드를 스캔하면 해당 게임판으로 이동합니다.</li>
@@ -49,10 +48,47 @@
       </p>
     </section>
 
+    <section class="admin-entry">
+      <button id="admin-open-button" class="admin-open-button">
+        관리자 모드
+      </button>
+
+      <div id="admin-login-panel" class="admin-login-panel hidden">
+        <h2>관리자 로그인</h2>
+        <p>관리자 비밀번호를 입력하세요.</p>
+
+        <form id="admin-login-form">
+          <input
+            id="admin-password"
+            type="password"
+            placeholder="비밀번호"
+            autocomplete="current-password"
+            required
+          >
+
+          <button type="submit" id="admin-login-button">
+            로그인
+          </button>
+        </form>
+
+        <p id="admin-login-message" class="admin-login-message"></p>
+
+        <button
+          type="button"
+          id="admin-cancel-button"
+          class="admin-cancel-button"
+        >
+          취소
+        </button>
+      </div>
+    </section>
+
     <footer>
       <p>QR TERRITORY BATTLE</p>
     </footer>
 
   </main>
+
+  <script type="module" src="index.js"></script>
 </body>
 </html>
