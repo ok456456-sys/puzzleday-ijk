@@ -1,4 +1,3 @@
-
 import { db, ensureAnonymousAuth } from "./firebase.js";
 
 import {
@@ -39,6 +38,9 @@ const LOCK_DURATION = 20000;
 const urlParams = new URLSearchParams(window.location.search);
 const qrNumber = Number(urlParams.get("qr"));
 
+// view=1이면 관전 전용 모드
+const viewMode = urlParams.get("view") === "1";
+
 const validQrNumber =
   Number.isInteger(qrNumber) &&
   qrNumber >= 1 &&
@@ -50,7 +52,10 @@ let connected = false;
 let currentWinner = null;
 let isChangingCell = false;
 
+// =========================
 // 승리 조건
+// =========================
+
 const WIN_LINES = [
   [1, 2, 3, 4],
   [5, 6, 7, 8],
@@ -170,10 +175,11 @@ function checkWinner(data) {
 
 // =========================
 // 승리 상태 Firebase 기록
+// 관전 모드에서는 기록하지 않음
 // =========================
 
 async function publishWinner(team) {
-  if (!team || currentWinner) return;
+  if (viewMode || !team || currentWinner) return;
 
   try {
     await runTransaction(winnerRef, (currentData) => {
@@ -204,7 +210,8 @@ function updateBoard(data) {
 
     cell.className = "cell";
 
-    if (i === activeCellNumber) {
+    // 관전 모드에는 활성화되는 칸이 없음
+    if (!viewMode && i === activeCellNumber) {
       cell.classList.add("active");
     }
 
@@ -220,12 +227,13 @@ function updateBoard(data) {
   redCount.textContent = `RED: ${red}칸`;
   blueCount.textContent = `BLUE: ${blue}칸`;
 
-  // 아직 Firebase에 승리 기록이 없더라도
-  // 현재 게임판에서 승리 조건이 성립하면 기록 시도
-  const detectedWinner = checkWinner(latestCellsData);
+  // 관전자는 승리 상태를 기록하지 않음
+  if (!viewMode) {
+    const detectedWinner = checkWinner(latestCellsData);
 
-  if (detectedWinner && !currentWinner) {
-    publishWinner(detectedWinner);
+    if (detectedWinner && !currentWinner) {
+      publishWinner(detectedWinner);
+    }
   }
 
   updateControls();
@@ -263,6 +271,22 @@ function watchWinner() {
 // =========================
 
 function updateControls() {
+
+  // 관전 모드에서는 점령 버튼과 타이머를 사용하지 않음
+  if (viewMode) {
+    redButton.disabled = true;
+    blueButton.disabled = true;
+
+    timer.classList.add("hidden");
+
+    if (connected && !currentWinner) {
+      gameMessage.textContent =
+        "관전 모드입니다. 게임 현황만 볼 수 있습니다.";
+    }
+
+    return;
+  }
+
   const cellData = latestCellsData[activeCellNumber];
   const lockedUntil = Number(cellData?.lockedUntil || 0);
   const remaining = Math.max(0, lockedUntil - Date.now());
@@ -288,10 +312,12 @@ function updateControls() {
 
   if (isLocked) {
     timer.classList.remove("hidden");
+
     timer.textContent =
       `변경 가능까지 ${Math.ceil(remaining / 1000)}초`;
 
     gameMessage.textContent = "이 칸은 잠시 잠겨 있습니다.";
+
   } else {
     timer.classList.add("hidden");
 
@@ -306,6 +332,10 @@ function updateControls() {
 // =========================
 
 async function claimCell(team) {
+
+  // 관전 모드에서는 점령 요청을 실행하지 않음
+  if (viewMode) return;
+
   if (!connected || !activeCellNumber || currentWinner) {
     return;
   }
@@ -354,6 +384,7 @@ async function claimCell(team) {
     if (result.committed) {
       gameMessage.textContent =
         `${team} 팀이 ${activeCellNumber}번 칸을 점령했습니다.`;
+
     } else {
       gameMessage.textContent =
         "이미 다른 참가자가 이 칸을 변경했거나 잠겨 있습니다.";
@@ -364,10 +395,40 @@ async function claimCell(team) {
 
     gameMessage.textContent =
       "점령에 실패했습니다. 연결 상태와 Firebase 규칙을 확인해 주세요.";
+
   } finally {
     isChangingCell = false;
     updateControls();
   }
+}
+
+// =========================
+// 실시간 게임판 감시 시작
+// =========================
+
+function startWatchingBoard() {
+  onValue(
+    cellsRef,
+    (snapshot) => {
+      connected = true;
+
+      connectionStatus.textContent = "Firebase 연결 완료";
+
+      updateBoard(snapshot.val());
+    },
+
+    (error) => {
+      console.error("게임판 수신 오류:", error);
+
+      connected = false;
+
+      connectionStatus.textContent = "데이터 수신 오류";
+
+      updateControls();
+    }
+  );
+
+  watchWinner();
 }
 
 // =========================
@@ -380,12 +441,40 @@ async function startGame() {
 
     await ensureAnonymousAuth();
 
+    // -------------------------
+    // 관전 모드
+    // -------------------------
+
+    if (viewMode) {
+
+      qrInfo.textContent = "관전 전용 모드";
+
+      activeCellInfo.textContent =
+        "게임판 전체 현황을 실시간으로 표시합니다.";
+
+      redButton.classList.add("hidden");
+      blueButton.classList.add("hidden");
+      timer.classList.add("hidden");
+
+      connectionStatus.textContent = "게임 현황 불러오는 중...";
+
+      // 기존 데이터를 읽기만 하고 초기화하지 않음
+      startWatchingBoard();
+
+      return;
+    }
+
+    // -------------------------
+    // 일반 QR 참가 모드
+    // -------------------------
+
     connectionStatus.textContent = "게임 데이터 확인 중...";
 
     await initializeCells();
     await initializeQrMap();
 
     const qrMapRef = ref(db, `${GAME_PATH}/qrMap`);
+
     const qrMapSnapshot = await get(qrMapRef);
     const qrMap = qrMapSnapshot.val();
 
@@ -401,38 +490,24 @@ async function startGame() {
     qrInfo.textContent =
       `QR 코드 ${qrNumber}번으로 접속했습니다.`;
 
-    // 게임판 실시간 감시
-    onValue(
-      cellsRef,
-      (snapshot) => {
-        connected = true;
-        connectionStatus.textContent = "Firebase 연결 완료";
-
-        updateBoard(snapshot.val());
-      },
-      (error) => {
-        console.error("게임판 수신 오류:", error);
-
-        connected = false;
-        connectionStatus.textContent = "데이터 수신 오류";
-
-        updateControls();
-      }
-    );
-
-    // 승리 상태 실시간 감시
-    watchWinner();
+    startWatchingBoard();
 
   } catch (error) {
     console.error(error);
 
     connected = false;
+
     connectionStatus.textContent = "연결 오류";
 
-    if (!validQrNumber) {
+    if (!viewMode && !validQrNumber) {
+
       qrInfo.textContent = "올바르지 않은 QR 코드입니다.";
-      gameMessage.textContent = "QR 코드 주소를 확인해 주세요.";
+
+      gameMessage.textContent =
+        "QR 코드 주소를 확인해 주세요.";
+
     } else {
+
       gameMessage.textContent =
         "게임 연결에 실패했습니다. Firebase 설정과 규칙을 확인해 주세요.";
     }
