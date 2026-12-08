@@ -8,29 +8,66 @@ import {
   runTransaction
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
 
+// =========================
 // 화면 요소
+// =========================
+
 const board = document.getElementById("game-board");
 const connectionStatus = document.getElementById("connection-status");
 const qrInfo = document.getElementById("qr-info");
+const activeCellInfo = document.getElementById("active-cell-info");
 const redCount = document.getElementById("red-count");
 const blueCount = document.getElementById("blue-count");
 const gameMessage = document.getElementById("game-message");
-const activeCellInfo = document.getElementById("active-cell-info");
+const timer = document.getElementById("timer");
+const winnerMessage = document.getElementById("winner-message");
 
-// 현재 QR 코드에 연결된 게임판 칸
-let activeCellNumber = null;
-// 게임 데이터 경로
-const cellsRef = ref(db, "games/current/cells");
-// URL에서 QR 코드 번호 읽기
+const redButton = document.getElementById("red-button");
+const blueButton = document.getElementById("blue-button");
+
+// =========================
+// 게임 기본 설정
+// =========================
+
+const GAME_PATH = "games/current";
+const cellsRef = ref(db, `${GAME_PATH}/cells`);
+
+const LOCK_DURATION = 20000;
+
 const urlParams = new URLSearchParams(window.location.search);
 const qrNumber = Number(urlParams.get("qr"));
 
-// 유효한 QR 번호인지 확인
 const validQrNumber =
   Number.isInteger(qrNumber) &&
   qrNumber >= 1 &&
   qrNumber <= 16;
-// 16개 칸을 화면에 생성
+
+let activeCellNumber = null;
+let latestCellsData = {};
+let connected = false;
+let currentWinner = null;
+let isChangingCell = false;
+
+// 승리 조건: 가로 4줄, 세로 4줄, 대각선 2줄
+const WIN_LINES = [
+  [1, 2, 3, 4],
+  [5, 6, 7, 8],
+  [9, 10, 11, 12],
+  [13, 14, 15, 16],
+
+  [1, 5, 9, 13],
+  [2, 6, 10, 14],
+  [3, 7, 11, 15],
+  [4, 8, 12, 16],
+
+  [1, 6, 11, 16],
+  [4, 7, 10, 13]
+];
+
+// =========================
+// 게임판 생성
+// =========================
+
 function createBoard() {
   board.innerHTML = "";
 
@@ -38,7 +75,6 @@ function createBoard() {
     const cell = document.createElement("div");
 
     cell.className = "cell";
-  
     cell.id = `cell-${i}`;
     cell.textContent = i;
 
@@ -46,56 +82,57 @@ function createBoard() {
   }
 }
 
-// 데이터베이스에 없는 칸을 초기화
+// =========================
+// 게임판 초기화
+// =========================
+
 async function initializeCells() {
   const tasks = [];
 
   for (let i = 1; i <= 16; i++) {
-    const cellRef = ref(db, `games/current/cells/${i}`);
+    const cellRef = ref(db, `${GAME_PATH}/cells/${i}`);
 
     tasks.push(
-  runTransaction(cellRef, (currentData) => {
-    if (currentData === null) {
-      return {
-        team: "NONE",
-        lockedUntil: 0
-      };
-    }
+      runTransaction(cellRef, (currentData) => {
+        if (currentData === null) {
+          return {
+            team: "NONE",
+            lockedUntil: 0
+          };
+        }
 
-    return;
-  }).catch((error) => {
-    console.error(`칸 ${i} 초기화 실패:`, error);
-    throw error;
-  })
-);
+        return;
+      })
+    );
   }
 
   await Promise.all(tasks);
 }
-// QR 코드와 게임판 칸을 무작위로 연결
+
+// =========================
+// QR 코드 무작위 배정
+// =========================
+
 async function initializeQrMap() {
-  const qrMapRef = ref(db, "games/current/qrMap");
+  const qrMapRef = ref(db, `${GAME_PATH}/qrMap`);
 
   await runTransaction(qrMapRef, (currentData) => {
-    // 이미 배정표가 있으면 기존 배정 유지
     if (currentData !== null) {
       return;
     }
 
-    // 1~16 숫자 배열 생성
     const cells = Array.from(
       { length: 16 },
       (_, i) => i + 1
     );
 
-    // 피셔-예이츠 셔플로 무작위 섞기
+    // 피셔-예이츠 셔플
     for (let i = cells.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
 
       [cells[i], cells[j]] = [cells[j], cells[i]];
     }
 
-    // QR 번호와 게임판 칸 번호 연결
     const mapping = {};
 
     for (let i = 1; i <= 16; i++) {
@@ -105,19 +142,50 @@ async function initializeQrMap() {
     return mapping;
   });
 }
-// 데이터베이스의 점령 현황을 화면에 반영
+
+// =========================
+// 승리 판정
+// =========================
+
+function checkWinner(data) {
+  for (const line of WIN_LINES) {
+    const firstTeam = data?.[line[0]]?.team;
+
+    if (firstTeam !== "RED" && firstTeam !== "BLUE") {
+      continue;
+    }
+
+    const isWinningLine = line.every(
+      (cellNumber) => data?.[cellNumber]?.team === firstTeam
+    );
+
+    if (isWinningLine) {
+      return firstTeam;
+    }
+  }
+
+  return null;
+}
+
+// =========================
+// 게임판 및 점령 현황 갱신
+// =========================
+
 function updateBoard(data) {
+  latestCellsData = data || {};
+
   let red = 0;
   let blue = 0;
 
   for (let i = 1; i <= 16; i++) {
     const cell = document.getElementById(`cell-${i}`);
-    const cellData = data?.[i];
+    const cellData = latestCellsData[i];
 
     cell.className = "cell";
-     if (i === activeCellNumber) {
-  cell.classList.add("active");
-}
+
+    if (i === activeCellNumber) {
+      cell.classList.add("active");
+    }
 
     if (cellData?.team === "RED") {
       cell.classList.add("red");
@@ -130,9 +198,128 @@ function updateBoard(data) {
 
   redCount.textContent = `RED: ${red}칸`;
   blueCount.textContent = `BLUE: ${blue}칸`;
+
+  currentWinner = checkWinner(latestCellsData);
+
+  if (currentWinner) {
+    winnerMessage.textContent = `${currentWinner} 팀 승리!`;
+    gameMessage.textContent = "게임이 종료되었습니다.";
+  } else {
+    winnerMessage.textContent = "";
+  }
+
+  updateControls();
 }
 
+// =========================
+// 버튼 및 잠금 타이머 갱신
+// =========================
+
+function updateControls() {
+  const cellData = latestCellsData[activeCellNumber];
+  const lockedUntil = Number(cellData?.lockedUntil || 0);
+  const remaining = Math.max(0, lockedUntil - Date.now());
+  const isLocked = remaining > 0;
+
+  const disabled =
+    !connected ||
+    !activeCellNumber ||
+    isLocked ||
+    Boolean(currentWinner) ||
+    isChangingCell;
+
+  redButton.disabled = disabled;
+  blueButton.disabled = disabled;
+
+  if (currentWinner) {
+    timer.classList.add("hidden");
+    return;
+  }
+
+  if (isLocked) {
+    timer.classList.remove("hidden");
+    timer.textContent =
+      `변경 가능까지 ${Math.ceil(remaining / 1000)}초`;
+    gameMessage.textContent = "이 칸은 잠시 잠겨 있습니다.";
+  } else {
+    timer.classList.add("hidden");
+
+    if (connected && activeCellNumber) {
+      gameMessage.textContent =
+        "점령할 팀을 선택하세요.";
+    }
+  }
+}
+
+// =========================
+// 팀 선택 및 칸 점령
+// =========================
+
+async function claimCell(team) {
+  if (!connected || !activeCellNumber || currentWinner) {
+    return;
+  }
+
+  if (isChangingCell) {
+    return;
+  }
+
+  isChangingCell = true;
+  updateControls();
+
+  const cellRef = ref(
+    db,
+    `${GAME_PATH}/cells/${activeCellNumber}`
+  );
+
+  try {
+    const result = await runTransaction(
+      cellRef,
+      (currentData) => {
+        if (currentData === null) {
+          return {
+            team: "NONE",
+            lockedUntil: 0
+          };
+        }
+
+        const now = Date.now();
+        const lockedUntil = Number(currentData.lockedUntil || 0);
+
+        if (lockedUntil > now) {
+          return;
+        }
+
+        return {
+          team: team,
+          lockedUntil: now + LOCK_DURATION
+        };
+      }
+    );
+
+    if (result.committed) {
+      gameMessage.textContent =
+        `${team} 팀이 ${activeCellNumber}번 칸을 점령했습니다.`;
+    } else {
+      gameMessage.textContent =
+        "이미 다른 참가자가 이 칸을 변경했거나 잠겨 있습니다.";
+    }
+
+  } catch (error) {
+    console.error("칸 점령 오류:", error);
+
+    gameMessage.textContent =
+      "점령에 실패했습니다. 연결 상태와 Firebase 규칙을 확인해 주세요.";
+  } finally {
+    isChangingCell = false;
+    updateControls();
+  }
+}
+
+// =========================
 // 게임 시작
+// =========================
+
 async function startGame() {
   try {
     connectionStatus.textContent = "Firebase 인증 중...";
@@ -141,47 +328,81 @@ async function startGame() {
 
     connectionStatus.textContent = "데이터베이스 초기화 중...";
 
-await initializeCells();
+    await initializeCells();
+    await initializeQrMap();
 
-// QR 코드와 게임판 칸의 무작위 배정표 생성
-await initializeQrMap();
+    // QR 배정표 읽기
+    const qrMapRef = ref(db, `${GAME_PATH}/qrMap`);
+    const qrMapSnapshot = await get(qrMapRef);
+    const qrMap = qrMapSnapshot.val();
 
-// Firebase에서 QR 배정표 읽기
-const qrMapRef = ref(db, "games/current/qrMap");
-const qrMapSnapshot = await get(qrMapRef);
-const qrMap = qrMapSnapshot.val();
+    if (!validQrNumber || !qrMap || !qrMap[qrNumber]) {
+      throw new Error("올바르지 않은 QR 코드입니다.");
+    }
 
-// QR 번호 확인
-if (!validQrNumber || !qrMap || !qrMap[qrNumber]) {
-  throw new Error("올바르지 않은 QR 코드입니다.");
-}
+    activeCellNumber = qrMap[qrNumber];
 
-// QR 번호에 연결된 게임판 칸 확인
-activeCellNumber = qrMap[qrNumber];
+    activeCellInfo.textContent =
+      `현재 QR 코드가 연결된 칸: ${activeCellNumber}번`;
 
-activeCellInfo.textContent =
-  `현재 QR 코드가 연결된 칸: ${activeCellNumber}번`;
+    qrInfo.textContent =
+      `QR 코드 ${qrNumber}번으로 접속했습니다.`;
 
-qrInfo.textContent =
-  `QR 코드 ${qrNumber}번으로 접속했습니다.`;
+    // 실시간 게임판 감시
+    onValue(
+      cellsRef,
+      (snapshot) => {
+        connected = true;
+        connectionStatus.textContent = "Firebase 연결 완료";
 
-connectionStatus.textContent = "Firebase 연결 완료";
-    gameMessage.textContent = "현재는 연결 확인 단계입니다.";
+        updateBoard(snapshot.val());
+      },
+      (error) => {
+        console.error("실시간 데이터 수신 오류:", error);
 
-    // 게임판의 실시간 변경 감지
-    onValue(cellsRef, (snapshot) => {
-      updateBoard(snapshot.val());
-    });
+        connected = false;
+        connectionStatus.textContent = "데이터 수신 오류";
+
+        updateControls();
+      }
+    );
 
   } catch (error) {
     console.error(error);
 
+    connected = false;
     connectionStatus.textContent = "연결 오류";
-    gameMessage.textContent =
-      "Firebase 연결에 실패했습니다. 설정과 데이터베이스 규칙을 확인해 주세요.";
+
+    if (!validQrNumber) {
+      qrInfo.textContent = "올바르지 않은 QR 코드입니다.";
+      gameMessage.textContent = "QR 코드 주소를 확인해 주세요.";
+    } else {
+      gameMessage.textContent =
+        "게임 연결에 실패했습니다. Firebase 설정과 규칙을 확인해 주세요.";
+    }
+
+    updateControls();
   }
 }
 
+// =========================
+// 버튼 이벤트
+// =========================
+
+redButton.addEventListener("click", () => {
+  claimCell("RED");
+});
+
+blueButton.addEventListener("click", () => {
+  claimCell("BLUE");
+});
+
+// 잠금 시간 실시간 표시
+setInterval(updateControls, 250);
+
+// =========================
 // 실행
+// =========================
+
 createBoard();
 startGame();
