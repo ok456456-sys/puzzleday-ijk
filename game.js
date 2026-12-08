@@ -38,9 +38,7 @@ function createBoard() {
     const cell = document.createElement("div");
 
     cell.className = "cell";
-    if (i === activeCellNumber) {
-  cell.classList.add("active");
-}
+  
     cell.id = `cell-${i}`;
     cell.textContent = i;
 
@@ -117,6 +115,9 @@ function updateBoard(data) {
     const cellData = data?.[i];
 
     cell.className = "cell";
+     if (i === activeCellNumber) {
+  cell.classList.add("active");
+}
 
     if (cellData?.team === "RED") {
       cell.classList.add("red");
