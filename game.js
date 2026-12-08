@@ -3,6 +3,7 @@ import { db, ensureAnonymousAuth } from "./firebase.js";
 
 import {
   ref,
+  get,
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js";
@@ -143,6 +144,25 @@ await initializeCells();
 
 // QR 코드와 게임판 칸의 무작위 배정표 생성
 await initializeQrMap();
+
+// Firebase에서 QR 배정표 읽기
+const qrMapRef = ref(db, "games/current/qrMap");
+const qrMapSnapshot = await get(qrMapRef);
+const qrMap = qrMapSnapshot.val();
+
+// QR 번호 확인
+if (!validQrNumber || !qrMap || !qrMap[qrNumber]) {
+  throw new Error("올바르지 않은 QR 코드입니다.");
+}
+
+// QR 번호에 연결된 게임판 칸 확인
+activeCellNumber = qrMap[qrNumber];
+
+activeCellInfo.textContent =
+  `현재 QR 코드가 연결된 칸: ${activeCellNumber}번`;
+
+qrInfo.textContent =
+  `QR 코드 ${qrNumber}번으로 접속했습니다.`;
 
 connectionStatus.textContent = "Firebase 연결 완료";
     qrInfo.textContent = "게임판 데이터가 실시간으로 연결되었습니다.";
