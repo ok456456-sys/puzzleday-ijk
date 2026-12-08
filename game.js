@@ -41,17 +41,20 @@ async function initializeCells() {
     const cellRef = ref(db, `games/current/cells/${i}`);
 
     tasks.push(
-      runTransaction(cellRef, (currentData) => {
-        if (currentData === null) {
-          return {
-            team: "NONE",
-            lockedUntil: 0
-          };
-        }
+  runTransaction(cellRef, (currentData) => {
+    if (currentData === null) {
+      return {
+        team: "NONE",
+        lockedUntil: 0
+      };
+    }
 
-        return;
-      })
-    );
+    return;
+  }).catch((error) => {
+    console.error(`칸 ${i} 초기화 실패:`, error);
+    throw error;
+  })
+);
   }
 
   await Promise.all(tasks);
