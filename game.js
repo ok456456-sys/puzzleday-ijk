@@ -44,7 +44,7 @@ async function initializeCells() {
       runTransaction(cellRef, (currentData) => {
         if (currentData === null) {
           return {
-            team: null,
+            team: "NONE",
             lockedUntil: 0
           };
         }
