@@ -165,7 +165,6 @@ qrInfo.textContent =
   `QR 코드 ${qrNumber}번으로 접속했습니다.`;
 
 connectionStatus.textContent = "Firebase 연결 완료";
-    qrInfo.textContent = "게임판 데이터가 실시간으로 연결되었습니다.";
     gameMessage.textContent = "현재는 연결 확인 단계입니다.";
 
     // 게임판의 실시간 변경 감지
