@@ -30,6 +30,7 @@
 
     <section class="status-card">
       <h2>점령할 팀 선택</h2>
+
       <p id="active-cell-info">활성 칸 확인 중...</p>
 
       <div class="team-buttons">
@@ -59,9 +60,13 @@
 
     <section class="status-card">
       <h2>현재 점령 현황</h2>
-      <p id="red-count">RED: 0칸</p>
-      <p id="blue-count">BLUE: 0칸</p>
-      <p id="winner-message"></p>
+
+      <div class="score-board">
+        <p id="red-count" class="red-score">RED: 0칸</p>
+        <p id="blue-count" class="blue-score">BLUE: 0칸</p>
+      </div>
+
+      <p id="winner-message" class="winner-message"></p>
     </section>
 
     <footer>
