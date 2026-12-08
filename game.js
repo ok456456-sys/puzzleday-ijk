@@ -17,7 +17,15 @@ const gameMessage = document.getElementById("game-message");
 
 // 게임 데이터 경로
 const cellsRef = ref(db, "games/current/cells");
+// URL에서 QR 코드 번호 읽기
+const urlParams = new URLSearchParams(window.location.search);
+const qrNumber = Number(urlParams.get("qr"));
 
+// 유효한 QR 번호인지 확인
+const validQrNumber =
+  Number.isInteger(qrNumber) &&
+  qrNumber >= 1 &&
+  qrNumber <= 16;
 // 16개 칸을 화면에 생성
 function createBoard() {
   board.innerHTML = "";
