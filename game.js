@@ -125,10 +125,12 @@ async function startGame() {
 
     connectionStatus.textContent = "데이터베이스 초기화 중...";
 
-    await initializeCells();
+await initializeCells();
 
-    connectionStatus.textContent = "Firebase 연결 완료";
+// QR 코드와 게임판 칸의 무작위 배정표 생성
+await initializeQrMap();
 
+connectionStatus.textContent = "Firebase 연결 완료";
     qrInfo.textContent = "게임판 데이터가 실시간으로 연결되었습니다.";
     gameMessage.textContent = "현재는 연결 확인 단계입니다.";
 
