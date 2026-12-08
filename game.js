@@ -59,7 +59,39 @@ async function initializeCells() {
 
   await Promise.all(tasks);
 }
+// QR 코드와 게임판 칸을 무작위로 연결
+async function initializeQrMap() {
+  const qrMapRef = ref(db, "games/current/qrMap");
 
+  await runTransaction(qrMapRef, (currentData) => {
+    // 이미 배정표가 있으면 기존 배정 유지
+    if (currentData !== null) {
+      return;
+    }
+
+    // 1~16 숫자 배열 생성
+    const cells = Array.from(
+      { length: 16 },
+      (_, i) => i + 1
+    );
+
+    // 피셔-예이츠 셔플로 무작위 섞기
+    for (let i = cells.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+
+      [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
+
+    // QR 번호와 게임판 칸 번호 연결
+    const mapping = {};
+
+    for (let i = 1; i <= 16; i++) {
+      mapping[i] = cells[i - 1];
+    }
+
+    return mapping;
+  });
+}
 // 데이터베이스의 점령 현황을 화면에 반영
 function updateBoard(data) {
   let red = 0;
