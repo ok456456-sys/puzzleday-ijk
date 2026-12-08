@@ -359,3 +359,123 @@ footer a {
     font-size: 19px;
   }
 }
+
+
+/* =========================
+   관리자 로그인 및 관리 화면
+========================= */
+
+.admin-entry {
+  margin-top: 28px;
+  text-align: center;
+}
+
+.admin-open-button,
+.admin-login-panel button,
+.admin-reset-button,
+.admin-logout-button {
+  border: none;
+  border-radius: 11px;
+  padding: 13px 20px;
+  font-weight: bold;
+}
+
+.admin-open-button {
+  background: #334155;
+  color: white;
+  width: 100%;
+}
+
+.admin-login-panel {
+  background: white;
+  border-radius: 16px;
+  padding: 24px;
+  margin-top: 14px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+  text-align: left;
+}
+
+.admin-login-panel h2 {
+  font-size: 19px;
+  margin: 0 0 6px;
+}
+
+.admin-login-panel > p {
+  color: var(--gray);
+  font-size: 13px;
+}
+
+.admin-login-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.admin-login-panel input {
+  width: 100%;
+  padding: 13px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  font: inherit;
+}
+
+.admin-login-panel form button {
+  background: var(--dark);
+  color: white;
+}
+
+.admin-cancel-button {
+  background: #e2e8f0;
+  color: var(--dark);
+  width: 100%;
+  margin-top: 10px;
+}
+
+.admin-login-message {
+  min-height: 22px;
+  font-size: 13px;
+  color: var(--gray);
+  text-align: center;
+}
+
+.admin-card {
+  background: white;
+  border-radius: 16px;
+  padding: 24px;
+  margin-top: 18px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
+}
+
+.admin-card h2 {
+  font-size: 19px;
+  margin: 0 0 12px;
+}
+
+.admin-card p {
+  color: var(--gray);
+  font-size: 14px;
+}
+
+.admin-reset-button {
+  width: 100%;
+  background: var(--red);
+  color: white;
+  font-size: 17px;
+  margin-top: 14px;
+}
+
+.admin-logout-button {
+  width: 100%;
+  background: #e2e8f0;
+  color: var(--dark);
+}
+
+.admin-reset-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.hidden {
+  display: none !important;
+}
