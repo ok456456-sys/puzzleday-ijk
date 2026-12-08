@@ -60,7 +60,7 @@ form.addEventListener("submit", async (event) => {
     console.error("관리자 로그인 오류:", error);
 
     message.textContent =
-      "로그인에 실패했습니다. 비밀번호를 확인해 주세요.";
+  "인증 오류: " + (error.code || error.message);
 
     passwordInput.value = "";
     passwordInput.focus();
